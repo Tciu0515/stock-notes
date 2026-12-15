@@ -745,6 +745,9 @@ window.RLIB_CFG = {
     return '<div><span class="lbl">現價</span><span class="v">'+(q? fmtLive(q.price,cur) : '<span class="muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span>')+'</span>'+(q&&q.pct!=null?'<small class="'+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</small>':'')+'</div>';
   }
   /* new method: long-term value and long-term annual up front, the one-year target as a small note */
+  /* 一年目標價高於長期價值：兩個數字用的本益比不同（一年用現在或過去 5 年的倍數，長期用正常倍數），表示現價靠高倍數支撐 */
+  function hiTgt(r){ if (!(r.ltValue>0)) return false; const tr = r.targetRange || (r.target!=null ? [r.target, r.target] : null); if (!tr) return false; return (+tr[0] + +tr[1])/2 > r.ltValue; }
+  const HITXT = "一年目標價高於長期價值：一年目標價用現在或過去 5 年的本益比，長期價值用正常本益比。表示現價靠高倍數支撐，短期可能還會漲，長期要市場一直給高倍數才有報酬。這不是算錯。";
   function liveInnerLT(r, mode){
     const q = CFG.live ? priceOf(r) : null, li = ltInfo(r), ti = tgtInfo(r), cur = r.currency||"USD";
     const ltLbl = li ? ' <small>'+esc(li.label)+'</small>' : '';
@@ -752,7 +755,7 @@ window.RLIB_CFG = {
     const annLbl = m.live ? "長期年化（以現價推算）" : "長期年化（研究時）";
     if (mode==="note"){
       const a1 = CFG.live ? curAnn(r) : null;
-      return '一年目標價 '+tgtRangeTxt(r)+(ti?'（'+esc(ti.label)+'）':'')+(a1!=null?'，以現價推算一年年化 '+sgnPct(a1):((r.annual!=null&&r.annual!=="")?'，研究時一年年化 '+sgnPct(+r.annual):''))+'：只用在漲過頭怎麼賣、選擇權與每季對照，不決定買不買。';
+      return '一年目標價 '+tgtRangeTxt(r)+(ti?'（'+esc(ti.label)+'）':'')+(a1!=null?'，以現價推算一年年化 '+sgnPct(a1):((r.annual!=null&&r.annual!=="")?'，研究時一年年化 '+sgnPct(+r.annual):''))+'：只用在漲過頭怎麼賣、選擇權與每季對照，不決定買不買。'+(hiTgt(r)?'<br>'+HITXT:'');
     }
     let h = "";
     if (mode==="detail"){
@@ -776,7 +779,7 @@ window.RLIB_CFG = {
     h += meter(a, 12);
     const e12 = ltEntry(r,12);
     if (!CFG.live && e12) h += '<div class="gapl">12% 進場價約 '+fmtRange(e12.lo,e12.hi,cur)+'</div>';
-    h += '<div class="gapl">一年目標價 '+tgtRangeTxt(r)+(ti?'（'+esc(ti.label)+'）':'')+'：賣出與每季對照用</div>';
+    h += '<div class="gapl">一年目標價 '+tgtRangeTxt(r)+(ti?'（'+esc(ti.label)+'）':'')+'：賣出與每季對照用</div>'+(hiTgt(r)?'<div class="gapl">'+HITXT+'</div>':'');
     return h;
   }
   function liveInner(r, mode){
@@ -1067,7 +1070,7 @@ window.RLIB_CFG = {
       h += scenHead("長期估值（決定買不買）", r.ltHorizon, r.ltProbWhy) + r.ltScenarios.map(scenRow).join("") + '</tbody></table></div></section>';
     }
     if (r.scenarios && r.scenarios.length){
-      h += isLT(r) ? scenHead("一年目標價（賣出與每季對照用）", r.horizon, r.probWhy) : '<section class="sec"><h2>情境估值</h2>'+(r.horizon?'<p class="small muted">'+esc(r.horizon)+'</p>':'');
+      h += isLT(r) ? scenHead("一年目標價（賣出與每季對照用）", r.horizon, r.probWhy).replace(/(<\/h2>)/, hiTgt(r) ? '$1<p class="small muted" style="white-space:normal">'+HITXT+'</p>' : '$1') : '<section class="sec"><h2>情境估值</h2>'+(r.horizon?'<p class="small muted">'+esc(r.horizon)+'</p>':'');
       if (!isLT(r)) h += '<div class="tbl"><table><thead><tr><th>情境</th><th>機率</th><th>假設</th><th class="r">價值</th><th class="r">年化</th></tr></thead><tbody>';
       r.scenarios.forEach(s=>{ h += '<tr style="cursor:default"><td>'+esc(s.n)+'</td><td class="num small"><span class="prob" style="width:'+Math.max(4,(+s.p||0))+'px"></span>'+esc(s.p)+'%</td><td class="small">'+esc(s.note||"")+'</td><td class="r num">'+fmtPx(s.v,cur)+'</td><td class="r">'+fmtAnn(s.a)+'</td></tr>'; });
       h += '</tbody></table></div>';
