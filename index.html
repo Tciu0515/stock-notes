@@ -749,8 +749,10 @@ window.RLIB_CFG = {
     return "";
   }
   /* the price-dependent part of a card or of the detail key row; repainted when prices arrive */
+  /* 這次抓不到新股價、沿用上一次的：不顯示漲跌，改標那個價格是哪一天的 */
+  function oldPx(q){ const m=/^\d{4}-(\d\d)-(\d\d)$/.exec(q.old); return (m ? (+m[1])+"/"+(+m[2])+" 的" : "較早的")+"股價"; }
   function pxCellDetail(q, cur){
-    return '<div><span class="lbl">現價</span><span class="v">'+(q? fmtLive(q.price,cur) : '<span class="muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span>')+'</span>'+(q&&q.pct!=null?'<small class="'+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</small>':'')+'</div>';
+    return '<div><span class="lbl">現價</span><span class="v">'+(q? fmtLive(q.price,cur) : '<span class="muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span>')+'</span>'+(q&&q.old?'<small>'+oldPx(q)+'</small>':q&&q.pct!=null?'<small class="'+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</small>':'')+'</div>';
   }
   /* new method: long-term value and long-term annual up front, the one-year target as a small note */
   /* 一年目標價高於長期價值：兩個數字用的本益比不同（一年用現在或過去 5 年的倍數，長期用正常倍數），表示現價靠高倍數支撐 */
@@ -776,7 +778,7 @@ window.RLIB_CFG = {
     }
     if (CFG.live){
       if (q){
-        h += '<div class="pxrow"><span class="big">'+fmtLive(q.price,cur)+'</span>'+(q.pct!=null?'<span class="num '+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</span>':'')+'</div>';
+        h += '<div class="pxrow"><span class="big">'+fmtLive(q.price,cur)+'</span>'+(q.old?'<span class="num muted">'+oldPx(q)+'</span>':q.pct!=null?'<span class="num '+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</span>':'')+'</div>';
         h += gapLine(r, q.price);
       } else {
         h += '<div class="pxrow"><span class="big muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span></div>';
@@ -797,7 +799,7 @@ window.RLIB_CFG = {
     let h = "";
     if (mode==="detail"){
       if (CFG.live){
-        h += '<div><span class="lbl">現價</span><span class="v">'+(q? fmtLive(q.price,cur) : '<span class="muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span>')+'</span>'+(q&&q.pct!=null?'<small class="'+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</small>':'')+'</div>';
+        h += '<div><span class="lbl">現價</span><span class="v">'+(q? fmtLive(q.price,cur) : '<span class="muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span>')+'</span>'+(q&&q.old?'<small>'+oldPx(q)+'</small>':q&&q.pct!=null?'<small class="'+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</small>':'')+'</div>';
         h += '<div><span class="lbl">目標價</span><span class="v">'+fmtPx(r.target,cur)+'</span>'+tgtLbl+'</div>';
         const a = curAnn(r), T = yearsLeft(r);
         h += '<div><span class="lbl">一年目標價推算（舊算法）</span><span class="v">'+(a==null?'<span class="muted">—</span>':'<span class="'+annCls(a)+'">'+sgnPct(a)+'</span>')+'</span>'+(a!=null&&T?'<small>約 '+T.toFixed(1)+' 年</small>':'')+'</div>';
@@ -811,7 +813,7 @@ window.RLIB_CFG = {
     }
     if (CFG.live){
       if (q){
-        h += '<div class="pxrow"><span class="big">'+fmtLive(q.price,cur)+'</span>'+(q.pct!=null?'<span class="num '+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</span>':'')+'</div>';
+        h += '<div class="pxrow"><span class="big">'+fmtLive(q.price,cur)+'</span>'+(q.old?'<span class="num muted">'+oldPx(q)+'</span>':q.pct!=null?'<span class="num '+(q.pct>=0?"chg-up":"chg-dn")+'">'+(q.pct>=0?"▲ ":"▼ ")+sgnPct(q.pct,2)+'</span>':'')+'</div>';
         h += gapLine(r, q.price);
       } else {
         h += '<div class="pxrow"><span class="big muted">'+((typeof LIVE!=="undefined"&&LIVE.state==="wait")?"…":"—")+'</span></div>';
@@ -897,7 +899,8 @@ window.RLIB_CFG = {
   function liveBar(){
     const dot = LIVE.state==="on" ? "on" : (LIVE.state==="err" ? "err" : "");
     const t = LIVE.at ? LIVE.at.toLocaleString("zh-TW",{hour12:false, month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
-    const txt = LIVE.state==="on" ? "股價 "+t+" 更新（開盤時間約每 30 分鐘，會有延遲）" :
+    const nOld = Object.keys(LIVE.px).filter(k=>LIVE.px[k].old).length;
+    const txt = LIVE.state==="on" ? "股價 "+t+" 更新（開盤時間約每 30 分鐘，會有延遲）"+(nOld?"；"+nOld+" 檔沒抓到新股價，沿用上一次的並標日期":"") :
                 LIVE.state==="wait" ? "正在讀取股價…" : "股價暫時讀不到";
     return '<div class="livebar" id="livebar"><span><span class="dot '+dot+'"></span>'+esc(txt)+'</span><button id="liveNow" type="button">重新讀取</button></div>';
   }
@@ -913,7 +916,7 @@ window.RLIB_CFG = {
       if (!res.ok) throw new Error(res.status);
       const j = await res.json();
       const px = {};
-      Object.keys(j.px||{}).forEach(k=>{ const q=j.px[k]; if(q && q.price!=null) px[k]={price:+q.price, pct:q.pct==null?null:+q.pct, mcap:q.mcap||null, mcur:q.mcur||null}; });
+      Object.keys(j.px||{}).forEach(k=>{ const q=j.px[k]; if(q && q.price!=null) px[k]={price:+q.price, pct:q.pct==null?null:+q.pct, mcap:q.mcap||null, mcur:q.mcur||null, old:q.stale?(q.date||"?"):null}; });
       LIVE.px = px; LIVE.at = j.updated ? new Date(j.updated) : null;
       LIVE.state = Object.keys(px).length ? "on" : "err";
     } catch(e){ LIVE.state = Object.keys(LIVE.px).length ? "on" : "err"; }
